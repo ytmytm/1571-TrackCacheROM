@@ -860,10 +860,9 @@ Decode5GCR:
 		tay
 		lda oddtable, y // 7777----
 		sta $55
-		txa
-		and #%00011111	// ---88888
-		tay
-		lda eventable, y // ----8888
+		lda #%00011111	// ---88888
+		sbx #0			// // (A AND X) - oper -> X ; optimized from TXA : AND #%00011111 : TAX
+		lda eventable, x // ----8888
 		ora $55
 		sta $55
 		rts
