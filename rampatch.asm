@@ -100,7 +100,7 @@
 
 #if ROM1571
 .print "Assembling stock 1571 ROM 310654-05"
-.segmentdef Combined  [outBin="1571-rom.310654-05-patched.bin", segments="Base,MfmVerify,Patch1,Patch2,Patch3,Patch4,Patch5,Patch6,Patch7,Patch8,MainPatch", allowOverlap]
+.segmentdef Combined  [outBin="1571-rom.310654-05-patched.bin", segments="Base,MfmVerify,Patch1,Patch2,Patch3,Patch4,Patch5,Patch6,Patch7,Patch8,Patch9,MainPatch", allowOverlap]
 .segment Base [start = $8000, max=$ffff]
 	.var data = LoadBinary("rom/1571-rom.310654-05.bin")
 	.fill data.getSize(), data.get(i)
@@ -108,7 +108,7 @@
 
 #if ROM1571CR
 .print "Assembling stock 1571CR ROM 318047-01"
-.segmentdef Combined  [outBin="1571cr-rom.318047-01-patched.bin", segments="Base,Patch1,Patch2,Patch3,Patch4,Patch5,Patch6,Patch7,Patch8,MainPatch", allowOverlap]
+.segmentdef Combined  [outBin="1571cr-rom.318047-01-patched.bin", segments="Base,Patch1,Patch2,Patch3,Patch4,Patch5,Patch6,Patch7,Patch8,Patch9,MainPatch", allowOverlap]
 .segment Base [start = $8000, max=$ffff]
 	.var data = LoadBinary("rom/1571cr-rom.318047-01.bin")
 	.fill data.getSize(), data.get(i)
@@ -116,7 +116,7 @@
 
 #if ROMJIFFY1571
 .print "Assembling JiffyDOS for standalone 1571 ROM 310654-05"
-.segmentdef Combined  [outBin="JiffyDOS_1571_repl310654-patched.bin", segments="Base,Patch1,Patch2,Patch3,Patch4,Patch5,Patch6,Patch7,Patch8,MainPatch", allowOverlap]
+.segmentdef Combined  [outBin="JiffyDOS_1571_repl310654-patched.bin", segments="Base,Patch1,Patch2,Patch3,Patch4,Patch5,Patch6,Patch7,Patch8,Patch9,MainPatch", allowOverlap]
 .segment Base [start = $8000, max=$ffff]
 	.var data = LoadBinary("rom/JiffyDOS_1571_repl310654.bin")
 	.fill data.getSize(), data.get(i)
@@ -124,7 +124,7 @@
 
 #if ROMJIFFY1571CR
 .print "Assembling C128DCR JiffyDOS 1571CR ROM"
-.segmentdef Combined  [outBin="JiffyDOS_1571D-patched.bin", segments="Base,Patch1,Patch2,Patch3,Patch4,Patch5,Patch6,Patch7,Patch8,MainPatch", allowOverlap]
+.segmentdef Combined  [outBin="JiffyDOS_1571D-patched.bin", segments="Base,Patch1,Patch2,Patch3,Patch4,Patch5,Patch6,Patch7,Patch8,Patch9,MainPatch", allowOverlap]
 .segment Base [start = $8000, max=$ffff]
 	.var data = LoadBinary("rom/JiffyDOS_1571D.bin")
 	.fill data.getSize(), data.get(i)
@@ -132,7 +132,7 @@
 
 #if ROMJIFFY1571CRPAL
 .print "Assembling C128DCR JiffyDOS 1571CR patched for PAL http://dtvforge.i24.cc/j1571dcr/"
-.segmentdef Combined  [outBin="jd71dcr-pal-patched.bin", segments="Base,Patch1,Patch2,Patch3,Patch4,Patch5,Patch6,Patch7,Patch8,MainPatch", allowOverlap]
+.segmentdef Combined  [outBin="jd71dcr-pal-patched.bin", segments="Base,Patch1,Patch2,Patch3,Patch4,Patch5,Patch6,Patch7,Patch8,Patch9,MainPatch", allowOverlap]
 .segment Base [start = $8000, max=$ffff]
 	.var data = LoadBinary("rom/jd71dcr-pal.bin")
 	.fill data.getSize(), data.get(i)
@@ -181,6 +181,10 @@
 .segment Patch8[]
 		.pc = $9027 "Patch 'U0>M{01}' execution"
 		jsr InvalidateCacheForModeChange
+
+.segment Patch9[]
+		.pc = $F7E6 "Patch decode 5 GCR to 4 BIN bytes"
+		jmp Decode5GCR
 
 /////////////////////////////////////
 
@@ -755,3 +759,147 @@ DecodeLoop71:
 #endif
 		// all was said and done, now read the sector from cache
 		jmp ReadSector71
+
+/////////////////////////////////////
+
+Decode5GCR:
+// https://www.linusakesson.net/programming/gcr-decoding/index.php
+		// naive - copy 5 bytes into temp area and process in place
+		ldy $34
+		lda ($30),y
+		sta $56
+		iny
+		bne !+				// the only place where buffer might switch from ($30) to $01BA-$01FF?
+		lda $4e
+		sta $31
+		ldy $4f
+!:		lda ($30),y
+		sta $57
+		iny
+		lda ($30),y
+		sta $58
+		iny
+		lda ($30),y
+		sta $59
+		iny
+		lda ($30),y
+		sta $5a
+		iny
+		sty $34
+
+// Read five bytes.
+//        11111222 22333334 44445555 56666677 77788888
+
+// Extract twelve fragments using bitwise-and.
+//        11111--- -----222 --33333- -------4 ----5555 -66666-- ------77 ---88888
+//                 22------          4444---- 5-------          777-----
+
+// Combine the fragments into eight bytes using bitwise-or.
+//         11111--- 22---222 --33333- 4444---4 5---5555 -66666-- 777---77 ---88888
+
+// Retrieve decoded nybbles from the tables.
+//        1111---- 3333---- 5555---- 7777----
+//        ----2222 ----4444 ----6666 ----8888
+
+// Join them into bytes using bitwise-or.
+//        11112222 33334444 55556666 77778888
+
+//Store the four bytes in a buffer.
+
+		// decode (can be faster with lax, sax, sbx)
+		lax $56			// 11111222 // M->A, M->X
+		and #%11111000
+		tay
+		lda oddtable, y	// 1111----
+		sta $52
+		lda #%00000111	// -----222
+		sax $53			// (A AND X)->M ; optimized from TXA : AND #%00000111 : STA $53
+		lax $57			// 22333334
+		and #%11000000  // 22------
+		ora $53			// 22---222
+		tay
+		lda eventable, y // ----2222
+		ora $52
+		sta $52			// 11112222
+		//
+		txa
+		and #%00111110  // --33333-
+		tay
+		lda oddtable, y // 3333----
+		sta $53
+		lda #%00000001  // -------4
+		sax $54
+		lax $58			// 44445555
+		and #%11110000	// 4444----
+		ora $54			// 4444---4
+		tay
+		lda eventable, y // ----4444
+		ora $53
+		sta $53			// 33334444
+		//
+		lda #%00001111	// ----5555
+		sax $54
+		lax $59			// 56666677
+		and #%10000000
+		ora $54			// 5---5555
+		tay
+		lda oddtable, y // 5555----
+		sta $54
+		txa
+		and #%01111100	// -66666--
+		tay
+		lda eventable, y // ----6666
+		ora $54
+		sta $54			// 55556666
+		//
+		lda #%00000011	// ------77
+		sax $55
+		lax $5a			// 77788888
+		and #%11100000
+		ora $55			// 777---77
+		tay
+		lda oddtable, y // 7777----
+		sta $55
+		txa
+		and #%00011111	// ---88888
+		tay
+		lda eventable, y // ----8888
+		ora $55
+		sta $55
+		rts
+
+oddtable:
+		.byte $ff, $ff, $ff, $ff, $ff, $00, $ff, $40, $ff, $20, $ff, $60, $ff, $a0, $ff, $e0
+		.byte $ff, $ff, $80, $ff, $00, $ff, $10, $ff, $ff, $ff, $c0, $ff, $40, $ff, $50, $ff
+		.byte $ff, $80, $ff, $90, $20, $ff, $30, $ff, $ff, $ff, $f0, $ff, $60, $ff, $70, $ff
+		.byte $ff, $ff, $90, $ff, $a0, $ff, $b0, $ff, $ff, $ff, $d0, $ff, $e0, $ff, $ff, $ff
+		.byte $ff, $00, $20, $a0, $ff, $ff, $ff, $ff, $80, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $00, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $10, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $ff, $10, $30, $b0, $ff, $ff, $ff, $ff, $c0, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $40, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $50, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $ff, $ff, $ff, $ff, $80, $10, $c0, $50, $ff, $30, $f0, $70, $90, $b0, $d0, $ff
+		.byte $20, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $30, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $ff, $c0, $f0, $d0, $ff, $ff, $ff, $ff, $f0, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $60, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $70, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $ff, $40, $60, $e0, $ff, $ff, $ff, $ff, $90, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $a0, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $b0, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $ff, $50, $70, $ff, $ff, $ff, $ff, $ff, $d0, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $e0, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+
+eventable:
+		.byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $08, $00, $01, $ff, $0c, $04, $05
+		.byte $ff, $ff, $02, $03, $ff, $0f, $06, $07, $ff, $09, $0a, $0b, $ff, $0d, $0e, $ff
+		.byte $ff, $02, $ff, $ff, $08, $ff, $ff, $ff, $00, $ff, $ff, $ff, $01, $ff, $ff, $ff
+		.byte $ff, $03, $ff, $ff, $0c, $ff, $ff, $ff, $04, $ff, $ff, $ff, $05, $ff, $ff, $ff
+		.byte $ff, $ff, $08, $0c, $ff, $0f, $09, $0d, $02, $ff, $ff, $ff, $03, $ff, $ff, $ff
+		.byte $ff, $0f, $ff, $ff, $0f, $ff, $ff, $ff, $06, $ff, $ff, $ff, $07, $ff, $ff, $ff
+		.byte $ff, $06, $ff, $ff, $09, $ff, $ff, $ff, $0a, $ff, $ff, $ff, $0b, $ff, $ff, $ff
+		.byte $ff, $07, $ff, $ff, $0d, $ff, $ff, $ff, $0e, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $ff, $ff, $00, $04, $02, $06, $0a, $0e, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $08, $09, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $00, $0a, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $01, $0b, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $ff, $ff, $01, $05, $03, $07, $0b, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $0c, $0d, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $04, $0e, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
+		.byte $05, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff
