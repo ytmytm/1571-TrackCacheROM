@@ -806,7 +806,11 @@ Decode5GCR:
 
 //Store the four bytes in a buffer.
 
-		// decode (can be faster with lax, sax, sbx)
+		// illegal opcodes:
+		// lax = lda+ldx
+		// sax = store (a & x) ; TXA+AND #+STA
+		// sbx #0  = (a & x) -> x ; TXA+AND #+TAX
+
 		lax $56			// 11111222 // M->A, M->X
 		and #%11111000
 		tay
@@ -822,13 +826,12 @@ Decode5GCR:
 		ora $52
 		sta $52			// 11112222
 		//
-		txa
-		and #%00111110  // --33333-
-		tay
-		lda oddtable, y // 3333----
-		sta $53
 		lda #%00000001  // -------4
 		sax $54
+		lda #%00111110  // --33333-
+		sbx #0			// (A AND X) - oper -> X ; optimized from TXA : AND #%00111110 : TAX
+		lda oddtable, x // 3333----
+		sta $53
 		lax $58			// 44445555
 		and #%11110000	// 4444----
 		ora $54			// 4444---4
@@ -861,12 +864,13 @@ Decode5GCR:
 		lda oddtable, y // 7777----
 		sta $55
 		lda #%00011111	// ---88888
-		sbx #0			// // (A AND X) - oper -> X ; optimized from TXA : AND #%00011111 : TAX
+		sbx #0			// (A AND X) - oper -> X ; optimized from TXA : AND #%00011111 : TAX
 		lda eventable, x // ----8888
 		ora $55
 		sta $55
 		rts
 
+		.align $100
 oddtable:
 		.byte $ff, $ff, $ff, $ff, $ff, $00, $ff, $40, $ff, $20, $ff, $60, $ff, $a0, $ff, $e0
 		.byte $ff, $ff, $80, $ff, $00, $ff, $10, $ff, $ff, $ff, $c0, $ff, $40, $ff, $50, $ff
