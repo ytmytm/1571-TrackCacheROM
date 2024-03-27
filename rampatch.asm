@@ -848,15 +848,14 @@ Decode5GCR:
 		tay
 		lda oddtable, y // 5555----
 		sta $54
-		txa
-		and #%01111100	// -66666--
-		tay
-		lda eventable, y // ----6666
+		lda #%00000011	// ------77
+		sax $55
+		lda #%01111100	// -66666--
+		sbx #0
+		lda eventable, x // ----6666
 		ora $54
 		sta $54			// 55556666
 		//
-		lda #%00000011	// ------77
-		sax $55
 		lax $5a			// 77788888
 		and #%11100000
 		ora $55			// 777---77
