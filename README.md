@@ -136,3 +136,8 @@ So something would have to be disabled, for example REL file support.
 
 But [there is a 1541-RAMBOardII project](https://github.com/ytmytm/1541-RAMBOardII) that adds both 8K of RAM as well as 8K of ROM. And it supports DolphinDOS 2.
 
+## Related projects
+
+- [1541-RAMBOard](https://github.com/ytmytm/1541-RAMBOardII)
+- [1551-RAMBOard (First Bank)](https://github.com/ytmytm/1551-RAMBOard)
+- [1581-RAMBOard (First Bank)](https://github.com/ytmytm/1581-RAMBOard)
