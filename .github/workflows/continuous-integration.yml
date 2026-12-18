@@ -21,12 +21,12 @@ jobs:
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       # Download KickAss
       - name: Download KickAss
         run: |
-          curl http://theweb.dk/KickAssembler/KickAssembler.zip -H 'User-Agent: Hi There' --output KickAssembler.zip
+          curl -fsSL https://theweb.dk/KickAssembler/KickAssembler.zip -H 'User-Agent: Hi There' --output KickAssembler.zip
           unzip KickAssembler.zip
 
       # Build two stock ROMs
@@ -36,15 +36,18 @@ jobs:
       - name: Patch internal 1571 ROM
         run: java -jar KickAss.jar rampatch.asm -showmem -define ROM1571CR
 
+      - name: Check that the release ROMs match the build
+        run: git diff --exit-code -- 1571-rom.310654-05-patched.bin 1571cr-rom.318047-01-patched.bin
+
       # Upload artifacts
       - name: Archive patched 1571 ROM
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v7
         with:
           name: 1571-rom.310654-05-patched.bin
           path: 1571-rom.310654-05-patched.bin
 
       - name: Archive patched 1571CR ROM
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v7
         with:
           name: 1571cr-rom.318047-01-patched.bin
           path: 1571cr-rom.318047-01-patched.bin
