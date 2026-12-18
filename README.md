@@ -44,6 +44,10 @@ Assemble the file to get patched ROM as a result. The ROM choice definition can 
 java -jar <path-to>/KickAss.jar rampatch.asm -showmem -define ROM1571
 ```
 
+Cached GCR reads restore the track and sector in `$18/$19` in both
+1541 and native 1571 modes. Run `python3 tests/gcr-header.py` with
+py65 installed to check both standard ROMs.
+
 The standalone 310654-05 build also fixes false Burst error 7 after a
 successful MFM write. See [MFM verification](doc/MFM-VERIFY.md) for
 the three-byte change, regression test and emulator results.

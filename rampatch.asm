@@ -255,9 +255,11 @@ ReadCache:
 		jmp ReadCache71			// data in cache is there already binary, no need for decoding
 !:
 #endif
+		sta $18					// restore decoded track for loaders that inspect the header
 		iny						// yes, track is cached, just put GCR data back and jump into ROM
 		lda (HDRPNT),y			// needed sector number
 		sta hdroffs				// keep it here
+		sta $19					// decoded sector, as on a physical read
 		// setup pointers
 		lda #>RAMEXP			// pages - first 256 bytes
 		sta bufpage+1
@@ -454,9 +456,11 @@ ReadCache71:
 		jmp ReadCache			// no, data in cache is GCR-encoded, needs to be decoded first
 !:
 #endif
+		sta $18					// restore decoded track for loaders that inspect the header
 		iny						// yes, track is cached, just put data back and jump into ROM
 		lda (HDRPNT),y			// needed sector number
 		sta hdroffs				// keep it here
+		sta $19					// decoded sector, as on a physical read
 		// setup pointers
 		lda #>RAMEXP			// pages - first 256 bytes
 		sta bufpage+1
