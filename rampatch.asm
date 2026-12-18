@@ -95,7 +95,8 @@
 /////////////////////////////////////
 
 #if !ROM1571 && !ROM1571CR && !ROMJIFFY1571 && !ROMJIFFY1571CR && !ROMJIFFY1571CRPAL
-.error "You have to choose ROM to patch"
+// Keep the local 1571CR default unless a ROM was explicitly selected.
+#define ROM1571CR
 #endif
 
 #if ROM1571
