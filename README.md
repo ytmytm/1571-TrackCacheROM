@@ -65,17 +65,22 @@ Except for **V**alidate and **S**cratch being 3-4 times faster it shows that not
 
 ## So is there any benefit?
 
-It depends. The main benefit is that all the files are read with constant, optimal speed. The sector interleave doesn't matter anymore.
+TrackCache reads the whole track on a miss, so the order of subsequent
+sector requests matters much less. In a 22-block LOAD test in 1541 mode,
+changing the interleave from 1 through 20 changed the total time for three
+LOADs by about 1% on the 1571 with TrackCache and under 0.01% on the
+1571CR with TrackCache and JiffyDOS.
 
-JiffyDOS operates best with different interleave than stock Commodore ROM. With this patch it doesn't matter.
+Keep your current interleave for cached reads. If you also use the disk on
+an unpatched JiffyDOS 1571CR, step 4 worked best in this test. See the
+[interleave experiment](doc/INTERLEAVE.md) for the layouts, uncached
+controls and results with the experimental FastGCR decoder.
 
-This patch gives marginal (maybe 5% or less) speed increase when file was saved with optimal sector interleave.
-
-If sector interleave is suboptimal both JiffyDOS and stock CBM ROM performance will suffer, with interleave set to a ridiculous value of 1 the load time will be even twice as
-long on a stock ROM. With this patch it doesn't matter - it will load with the same, fastest possible speed as always.
-
-Note that this applies if you are using C128 native mode (with or without JiffyDOS) or C64 mode with JiffyDOS.
-A stock C64 Kernal will be as slow as ever because the data transfer is the bottleneck here.
+FastGCR remains an experiment on
+[feature-fast1541gcr](https://github.com/ytmytm/1571-TrackCacheROM/tree/feature-fast1541gcr).
+In VICE the LFT decoder saved about 22% of sector decoding time, but only
+1–1.5% of standard KERNAL LOAD time. That gain is too small to justify
+maintaining the extra code and lookup tables in `main`.
 
 # Theory of operation
 

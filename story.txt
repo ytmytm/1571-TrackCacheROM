@@ -121,3 +121,57 @@ Data Transfer	1.09		3.93			(forgot to write down)
 
 [2023-12-13]
 Setup repository on GitHub and pushed the code with its history (shame on me - copying files instead of proper version control from the very beginning).
+
+[2026-12-18]
+Three years later, back to the 1571. How can a drive write a sector, read it back, compare every byte successfully and still tell CP/M that the write failed?
+
+Followed the Burst status byte all the way to $400C in VICE x128. On the standalone 1571 (310654-05) the last CPY sets carry on equality.
+DEX leaves X=0 and carry set. By the time we get back to BCC at $8E91 the caller takes this for an error and loads X with 7.
+Even the original Commodore ROM does it. Three bytes at $8F0F fixed it (#4). CPX #1 gives us carry clear for X=0 and set for X=7.
+
+The CP/M workaround could hide the error, so we watched what the drive sent on the first attempt.
+Got $A1 on IBM-8 DS and KayPro IV and $B1 on Maxi 1571. Wrote the directory and data sectors and checked the file again after a cold start.
+This took a modified WD model in VICE. The 1571CR has its own verify routine and uses X directly.
+We got as far as a timeout even with the original 1571CR ROM. VICE still has a TODO for the extra MFM registers of the 5710.
+More details in doc/MFM-VERIFY.md.
+
+Then back to something I had already fixed in the 1541 RAMBOard for SpeedDOS (#2).
+Ask for track 17 sector 6 and you get the right data, but look at $19 and you might find 0 in 1541 mode or 20 in 1571 mode!
+When decoding a whole track we left the last decoded header there. Now both cache read routines put the requested track and sector back in $18/$19.
+Checked those two bytes against the job header at $F4ED and $970A. All 20 samples matched, just like on the original ROM.
+Released both fixes as rel_20261218. Also got GitHub Actions to build both ROMs again and compare them with the binaries in the repository.
+
+What about that faster GCR decoder I wrote in March 2024 (#3)? Turns out it already worked.
+Rebased feature-fast1541gcr locally on top of the release and tried it on the same D71 images with and without LFT's lookup tables.
+In 1541 mode the jump at $F7E6 gets us into the new code. Across 19 sectors the average time from $F4ED to $F4F0
+went from 22546 to 17686 emulated cycles. That's 21.6% less time decoding a sector. How much of that do we get to keep?
+
+Time saved on four KERNAL LOADs in VICE (first LOAD, two repeats, then a disk swap)
+
+                 4 KiB     24 KiB
+1571             1.46%      1.04%
+1571CR           1.48%      1.04%
+
+Same disk name, ID and directory, different file contents. Compared every byte after each LOAD.
+In native 1571 mode the 4 KiB timings were identical down to the last cycle. We already decode the data on the fly there.
+The C128 CP/M GCR tests on both drives gave identical timings too.
+
+Tried JiffyDOS on both ends with the 1571CR in 1541 mode. The monitor confirmed that we actually ran the LFT code.
+Again about 22% less time decoding a sector, but only 1% saved over the four 4 KiB LOADs. Even the repeat LOADs were a little slower.
+These were emulator tests. I haven't tried the LFT decoder on a real drive.
+
+[2026-12-18]
+So if we can decode a sector faster, how far apart should we put the sectors?
+I tried all 20 steps on track 17, filled it with one file and put the last block on 16/1.
+Loaded it three times, moved the start from 17/0 to 17/5 and tried again with the LFT decoder.
+
+With TrackCache and LFT on the 1571 the winner changed from 1 to 2. Add up all six LOADs and step 2 saves about a millisecond per LOAD over step 1.
+The monitor showed just one read of track 17 per LOAD either way. No point rearranging my disks for that.
+
+The interesting one was JiffyDOS on the 1571CR. With the cache I could hardly measure any difference between steps.
+Without it, step 4 actually beat the cached version on this file! Even putting just the LFT decoder into the uncached ROM didn't change the winner.
+JiffyDOS took the native read path 21 times per LOAD there. I'd use 4 if the disk also has to work on that drive.
+Results and the exact layout are in doc/INTERLEAVE.md.
+
+I'm leaving the LFT decoder on feature-fast1541gcr and closing #3. Saving 22% on decoding sounded promising.
+Saving 1 to 1.5% on a whole KERNAL LOAD isn't worth carrying the extra code and tables in main. I'll leave the interleave alone too.
