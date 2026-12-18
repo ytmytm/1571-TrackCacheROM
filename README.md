@@ -44,6 +44,10 @@ Assemble the file to get patched ROM as a result. The ROM choice definition can 
 java -jar <path-to>/KickAss.jar rampatch.asm -showmem -define ROM1571
 ```
 
+The standalone 310654-05 build also fixes false Burst error 7 after a
+successful MFM write. See [MFM verification](doc/MFM-VERIFY.md) for
+the three-byte change, regression test and emulator results.
+
 Flash the result onto a 32K EEPROM and try it out.
 
 # Results

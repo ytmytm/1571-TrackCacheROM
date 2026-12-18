@@ -100,7 +100,7 @@
 
 #if ROM1571
 .print "Assembling stock 1571 ROM 310654-05"
-.segmentdef Combined  [outBin="1571-rom.310654-05-patched.bin", segments="Base,Patch1,Patch2,Patch3,Patch4,Patch5,Patch6,Patch7,Patch8,MainPatch", allowOverlap]
+.segmentdef Combined  [outBin="1571-rom.310654-05-patched.bin", segments="Base,MfmVerify,Patch1,Patch2,Patch3,Patch4,Patch5,Patch6,Patch7,Patch8,MainPatch", allowOverlap]
 .segment Base [start = $8000, max=$ffff]
 	.var data = LoadBinary("rom/1571-rom.310654-05.bin")
 	.fill data.getSize(), data.get(i)
@@ -139,6 +139,15 @@
 #endif
 
 /////////////////////////////////////
+
+#if ROM1571
+// 310654-05 only. Final DEX leaves X=0 on success, $8F0D loads X=7
+// on mismatch or a short read. Return that result in C to BCC $8E91.
+// Keep the original STX and WD completion/status checks on both paths.
+.segment MfmVerify [start=$8F0F, max=$8F11]
+		nop						// replace BIT that skipped LDX #0
+		cpx #$01				// BEQ $8F10 enters here with X=0
+#endif
 
 .segment Patch1 []
 		.pc = $F4D1 "Patch 1541 sector read"
